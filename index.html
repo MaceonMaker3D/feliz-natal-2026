@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Árvore de Natal ASCII</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;height:100vh;height:100dvh;overflow:hidden;display:grid;place-items:center;font-family:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace}
+#stage{position:relative;width:min(100vw,100dvh * 9 / 16);aspect-ratio:9/16;container-type:size;overflow:hidden;background:#070a10}
+#scene,#glow{position:absolute;left:0;top:0;width:100%;height:64%}
+#glow{filter:blur(1.1cqw);opacity:.55;mix-blend-mode:screen}
+#hud{position:absolute;left:2.2cqw;top:1.2cqw;font-size:1.75cqw;line-height:1.6;color:#5d6677;white-space:pre}
+#hud b{color:#aab4c4;font-weight:400}
+#bar{position:absolute;top:64%;height:2.6%;width:100%;display:flex;justify-content:space-between;align-items:center;padding:0 2.2cqw;background:#0e121b;color:#8c96a8;font-size:1.75cqw;border-block:1px solid #161b26}
+#bar i{color:#ffc45a;font-style:normal}
+#pane{position:absolute;top:66.6%;bottom:0;width:100%;overflow:hidden;background:#0b0e15}
+#view{position:absolute;inset:0;-webkit-mask:linear-gradient(transparent,#000 9%);mask:linear-gradient(transparent,#000 9%)}
+#code{position:relative;font-size:1.95cqw;line-height:1.5;color:#c5cedb;white-space:pre}
+#code div{height:1.5em;padding-left:5.5cqw}
+#code .on{background:#151b28;box-shadow:inset 0 1px #1d2535,inset 0 -1px #1d2535}
+.c{color:#586172}.k{color:#ff7b72}.n{color:#f2a65a}.f{color:#79b8ff}.s{color:#a8d8a0}
+.blur{position:absolute;left:0;right:0;bottom:0;pointer-events:none;-webkit-mask:linear-gradient(transparent,#000 60%);mask:linear-gradient(transparent,#000 60%)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas><canvas id="glow"></canvas>
+  <div id="hud"></div>
+  <div id="bar"><span>xmas_tree.js</span><span><i>● </i><span id="status"></span></span></div>
+  <div id="pane"><div id="view"><div id="code"></div></div>
+    <div class="blur" style="height:62%;backdrop-filter:blur(.18cqw)"></div>
+    <div class="blur" style="height:44%;backdrop-filter:blur(.4cqw)"></div>
+    <div class="blur" style="height:26%;backdrop-filter:blur(.8cqw)"></div>
+  </div>
+</div>
+<script id="src">
+// ===== personalize aqui =====
+const MESSAGE = "MACEON MAKER 3D DESEJA UM FELIZ NATAL";
+const HANDLE = "MaceonMaker3D";
+const COLS = 88, SPIN = 0.32, DURATION = 18, CODE_SPEED = 3.2;
+const RAMP = '.-~^"+*=vxo%&W#@';
+const Y0 = 0.13, Y1 = 1.0;
+const T_TREE = [0.5, 6], T_GARLAND = [5.6, 8.2], T_BALLS = [6.6, 9.4];
+const T_LIGHTS = [8.2, 10.4], T_GIFTS = [8.8, 11.6], T_STAR = 11.6, T_MSG = 13;
+
+const GREEN = [.16,.66,.22], TRUNK = [.42,.27,.14], GOLD = [1,.77,.3];
+const RED = [.93,.13,.16], SILVER = [.86,.9,.96], BLUE = [.22,.36,.95], WHITE = [1,1,1];
+const WARM = [[1,.86,.5],[1,.62,.3],[1,.95,.8],[1,.45,.4]];
+
+// gerador com semente: a árvore é sempre igual
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const TAU = Math.PI * 2;
+const clamp = v => Math.max(0, Math.min(1, v));
+const lerp = (r, k) => r[0] + (r[1] - r[0]) * k;
+const backOut = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+const env = y => {
+  const u = clamp((y - Y0) / (Y1 - Y0));
+  return .4 * (1 - u) ** .92 * (.84 + .16 * (1 - (u * 5 % 1))) + .012;
+};
+
+// ===== construção da cena =====
+const points = [], balls = [];
+function add(x, y, z, n, col, birth, kind, o) {
+  points.push({x, y, z, n, col, birth, kind, o, ph: rnd()});
+}
+function build() {
+  // tronco
+  for (let i = 0; i < 1200; i++) {
+    const a = rnd() * TAU, y = rnd() * .18;
+    const s = Math.sin(a * 9) > 0 ? 1 : .65;
+    add(Math.cos(a) * .045, y, Math.sin(a) * .045, [Math.cos(a), 0, Math.sin(a)],
+        TRUNK.map(c => c * s), .2 + y * 2, 'trunk');
+  }
+  // galhos e miolo escuro
+  for (let i = 0; i < 18000; i++) {
+    const inner = i >= 13000, a = rnd() * TAU;
+    const u = 1 - Math.sqrt(rnd()), y = Y0 + u * (Y1 - Y0);
+    const r = env(y) * (inner ? .55 : Math.pow(rnd(), .3));
+    const v = .7 + rnd() * .6;
+    add(Math.cos(a) * r, y, Math.sin(a) * r, [Math.cos(a) * .9, .44, Math.sin(a) * .9],
+        inner ? [.05,.26,.09] : GREEN.map(c => c * v), lerp(T_TREE, u), inner ? 'core' : 'leaf');
+  }
+  // guirlanda
+  for (let i = 0; i < 2600; i++) {
+    const k = i / 2600, a = k * 3.6 * TAU;
+    let y = .9 - k * .72;
+    const r = env(y) + .014;
+    y -= .03 * Math.abs(Math.sin(a * 2.5));
+    add(Math.cos(a) * r, y + (rnd() - .5) * .008, Math.sin(a) * r,
+        [Math.cos(a), .3, Math.sin(a)], GOLD, lerp(T_GARLAND, k), 'garland');
+  }
+  // bolas
+  for (let i = 0; i < 34; i++) {
+    const u = .03 + i / 34 * .86, y = Y0 + u * (Y1 - Y0), a = i * 2.39996;
+    const r = env(y), size = .032 * (1 - u * .45);
+    const col = i % 5 === 4 ? SILVER : i % 3 === 2 ? GOLD : RED;
+    const ball = {x: Math.cos(a) * r, y, z: Math.sin(a) * r};
+    const birth = lerp(T_BALLS, rnd());
+    for (let j = 0; j < 70; j++) {
+      const h = 1 - 2 * (j + .5) / 70, q = Math.sqrt(1 - h * h), b = j * 2.39996;
+      const n = [Math.cos(b) * q, h, Math.sin(b) * q];
+      add(ball.x, ball.y, ball.z, n, col, birth, 'ball', n.map(c => c * size));
+    }
+  }
+  // luzes
+  for (let i = 0; i < 170; i++) {
+    const u = rnd() * .93, y = Y0 + u * (Y1 - Y0), a = rnd() * TAU, r = env(y) + .012;
+    add(Math.cos(a) * r, y, Math.sin(a) * r, [0, 0, 1], WARM[i % 4],
+        lerp(T_LIGHTS, rnd()), 'light');
+  }
+  // presentes
+  const gifts = [[RED,GOLD], [SILVER,RED], [RED,WHITE], [BLUE,GOLD], [RED,GOLD]];
+  gifts.forEach(([body, ribbon], g) => {
+    const a = g * TAU / 5 + .4, w = .065 + rnd() * .02, h = .08 + rnd() * .05;
+    const birth = T_GIFTS[0] + g * (T_GIFTS[1] - T_GIFTS[0] - .9) / 4;
+    for (let face = 0; face < 5; face++) for (let j = 0; j < 900; j++) {
+      const p = rnd() * 2 - 1, q = rnd() * 2 - 1;
+      let off, n;
+      if (face === 0) { off = [p * w, h, q * w]; n = [0, 1, 0]; }
+      else {
+        const s = face % 2 ? 1 : -1, x = face < 3;
+        off = x ? [s * w, (q + 1) * h / 2, p * w] : [p * w, (q + 1) * h / 2, s * w];
+        n = x ? [s, 0, 0] : [0, 0, s];
+      }
+      const tie = Math.abs(p) < .18 || (face === 0 && Math.abs(q) < .18);
+      add(Math.cos(a) * .45, 0, Math.sin(a) * .45, n, tie ? ribbon : body, birth, 'gift', off);
+    }
+  });
+}
+build();
+
+// ===== desenho =====
+const $ = id => document.getElementById(id);
+const scene = $('scene'), glow = $('glow');
+const g = scene.getContext('2d'), gg = glow.getContext('2d');
+let W, H, CW, CH, ROWS, cells, snow, ground;
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = scene.clientWidth; H = scene.clientHeight;
+  scene.width = W * d; scene.height = H * d;
+  glow.width = scene.width / 4; glow.height = scene.height / 4;
+  g.setTransform(d, 0, 0, d, 0, 0);
+  CW = W / COLS; CH = CW * 1.5; ROWS = Math.ceil(H / CH);
+  g.font = CW * 1.6 + 'px ui-monospace,Menlo,Consolas,monospace';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  seed = 99;
+  snow = Array.from({length: 230}, () => [rnd() * COLS, rnd() * ROWS, 1 + rnd() * 3]);
+  ground = [];
+  for (let r = Math.floor(ROWS * .76); r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (rnd() < .08 + .35 * (r / ROWS - .76) / .24) ground.push([c, r, rnd() < .5 ? '.' : '-']);
+}
+
+const rgb = (c, k = 1) => `rgb(${c.map(v => Math.min(255, v * k * 255) | 0)})`;
+function put(c, r, ch, color) {
+  g.fillStyle = color;
+  g.fillText(ch, (c + .5) * CW, (r + .5) * CH);
+}
+
+function draw(t) {
+  g.clearRect(0, 0, W, H);
+  g.globalAlpha = clamp(t / 1.2);
+  ground.forEach(([c, r, ch]) => put(c, r, ch, '#3d4a66'));
+  g.globalAlpha = 1;
+  snow.forEach(([c, r, v], i) =>
+    put(c | 0, (r + t * v) % ROWS | 0, i % 3 ? '.' : '+', '#59657d'));
+
+  const cos = Math.cos(t * SPIN), sin = Math.sin(t * SPIN);
+  const tc = Math.cos(.14), ts = Math.sin(.14);
+  const project = (x, y, z) => {
+    const rx = x * cos - z * sin, rz = x * sin + z * cos;
+    const depth = y * ts + rz * tc, zoom = H * .68 / (1 - depth * .22);
+    return [W * .5 + rx * zoom, H * .82 - (y * tc - rz * ts) * zoom, depth];
+  };
+  cells = new Map();
+  let lights = 0;
+  for (const p of points) {
+    const age = t - p.birth;
+    if (age < 0) continue;
+    let {x, y, z, col} = p;
+    if (p.o) {
+      let s = 1;
+      if (p.kind === 'ball') s = backOut(clamp(age / .45));
+      x += p.o[0] * s; y += p.o[1] * s; z += p.o[2] * s;
+      if (p.kind === 'gift') {
+        const k = clamp(age / .9);
+        y += k < .6 ? .8 * (1 - (k / .6) ** 2) : .07 * Math.sin((k - .6) / .4 * Math.PI);
+      }
+    }
+    let [sx, sy, depth] = project(x, y, z);
+    const c = sx / CW | 0, r = sy / CH | 0;
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) continue;
+    const [nx, ny, nz] = p.n;
+    const lum = clamp(.34 + .5 * (-.45 * (nx * cos - nz * sin) + .55 * ny
+                + .7 * (nx * sin + nz * cos)) + .3 * (p.ph - .5));
+    let ch = RAMP[lum * (RAMP.length - 1) | 0], k = .42 + .58 * lum;
+    if (p.kind === 'leaf' && age < .3) { ch = '#'; col = WHITE; k = 1; }
+    if (p.kind === 'garland') k *= 1 + .25 * Math.sin(t * 4 + p.ph * TAU);
+    if (p.kind === 'light') {
+      lights++; depth += 10; ch = 'o@*'[p.ph * 3 | 0];
+      k = .75 + .35 * Math.sin(t * 3 + p.ph * 20);
+    }
+    const key = r * COLS + c, old = cells.get(key);
+    if (!old || depth > old.depth) cells.set(key, {c, r, ch, col, k, depth});
+  }
+  for (const q of cells.values()) put(q.c, q.r, q.ch, rgb(q.col, q.k));
+
+  if (t >= T_STAR) drawStar(t, project(0, Y1 + .02, 0));
+
+  if (t >= T_MSG) {
+    const lines = ['MACEON MAKER 3D', 'DESEJA UM FELIZ NATAL'];
+    let n = (t - T_MSG) * 16;
+    g.save();
+    g.font = 'bold ' + W * .07 + 'px ui-monospace,Menlo,Consolas,monospace';
+    g.textAlign = 'left';
+    lines.forEach((text, row) => {
+      const step = g.measureText('M').width;
+      const x = (W - step * text.length) / 2, y = H * (.9 + row * .067);
+      for (let i = 0; i < text.length && n > 0; i++, n--) {
+        g.fillStyle = rgb([RED, GOLD, [.3,.95,.4]][(i / 2 | 0) % 3], .85 + .15 * Math.sin(t * 3 + i));
+        g.fillText(text[i], x + i * step, y);
+      }
+    });
+    g.restore();
+  }
+  gg.clearRect(0, 0, glow.width, glow.height);
+  gg.drawImage(scene, 0, 0, glow.width, glow.height);
+
+  $('hud').innerHTML = `<b>${HANDLE}</b>\nrotation ${(t * SPIN * 180 / Math.PI % 360).toFixed(2)}°   lights ${lights}\nletters ${cells.size.toLocaleString('en-US')}`;
+}
+
+function drawStar(t, [x, y]) {
+  const age = t - T_STAR, R = CH * 2.8 * backOut(clamp(age / .5));
+  const color = rgb(GOLD.map((v, i) => v + (1 - v) * (1 - clamp(age / 1.2))));
+  const corner = i => {
+    const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? R * .45 : R;
+    return [x + Math.cos(a) * r, y + Math.sin(a) * r];
+  };
+  const path = new Path2D();
+  for (let i = 0; i < 10; i++) path.lineTo(...corner(i));
+  for (let r = (y - R) / CH | 0; r <= (y + R) / CH; r++)
+    for (let c = (x - R) / CW | 0; c <= (x + R) / CW; c++) {
+      const px = (c + .5) * CW, py = (r + .5) * CH;
+      const d = Math.min(devicePixelRatio || 1, 2);
+      if (g.isPointInPath(path, px * d, py * d))
+        put(c, r, Math.hypot(px - x, py - y) < CW * 1.5 ? '@' : '#', color);
+    }
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    if (Math.sin(a) > .5) continue; // não desenha raio dentro da árvore
+    for (let j = 1; j < 4; j++) {
+      const d = R + CH * (j + .5 * Math.sin(t * 3 + i));
+      put((x + Math.cos(a) * d) / CW | 0, (y + Math.sin(a) * d) / CH | 0, '-\\|/'[i % 4], color);
+    }
+  }
+}
+
+// ===== painel de código =====
+const source = $('src').textContent.trim().split('\n');
+const TOKEN = /(\/\/.*)|('(?:\\.|[^'])*'|"(?:\\.|[^"])*"|`[^`]*`)|\b(const|let|function|for|if|else|return|continue)\b|\b(\d*\.?\d+)\b|\b([A-Za-z_]\w*)(?=\()/g;
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+$('code').innerHTML = source.map(line => '<div>' + esc(line).replace(TOKEN, (m, c, s, k, n) =>
+  `<span class="${c ? 'c' : s ? 's' : k ? 'k' : n ? 'n' : 'f'}">${m}</span>`) + '</div>').join('');
+const first = source.findIndex(l => l.startsWith('function build'));
+let active;
+function scroll(t) {
+  const at = Math.min(first + t * CODE_SPEED, source.length - 12) | 0;
+  const line = $('code').children[at];
+  if (active !== line) { active?.classList.remove('on'); line.classList.add('on'); active = line; }
+  $('code').style.transform = `translateY(${$('pane').clientHeight * .3 - line.offsetTop}px)`;
+}
+
+// ===== animação e controles =====
+const frozen = parseFloat(new URLSearchParams(location.search).get('t'));
+let time = frozen || 0, paused = !isNaN(frozen), last, fps = 60;
+function frame(now) {
+  const dt = Math.min((now - (last || now)) / 1000, .1);
+  last = now;
+  if (dt) fps += (1 / dt - fps) * .05;
+  if (!paused) time += dt;
+  draw(time); scroll(time);
+  $('status').textContent = paused ? 'paused' : 'running · ' + Math.round(fps);
+  requestAnimationFrame(frame);
+}
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); paused = !paused; }
+  if (e.key.toLowerCase() === 'r') { time = 0; paused = false; }
+});
+$('stage').addEventListener('pointerdown', () => { time = 0; paused = false; });
+addEventListener('resize', resize);
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
