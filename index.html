@@ -27,6 +27,8 @@ body{background:#000;height:100vh;height:100dvh;overflow:hidden;display:grid;pla
 <div id="stage">
   <canvas id="scene"></canvas><canvas id="glow"></canvas>
   <div id="hud"></div>
+  <button id="capa" style="position:absolute;inset:0;width:100%;border:0;background:#070a10;color:#ffc45a;font:bold 6cqw/2 monospace;cursor:pointer;z-index:10">🎄<br>Toque para abrir<br>seu presente de Natal</button>
+  <button id="som" style="position:absolute;right:2.2cqw;top:1.2cqw;font:3cqw monospace;padding:1.5cqw 2.5cqw;background:#151b28;color:#ffc45a;border:1px solid #ffc45a;border-radius:2cqw;cursor:pointer;z-index:5">♪ tocar música</button>
   <div id="bar"><span>xmas_tree.js</span><span><i>● </i><span id="status"></span></span></div>
   <div id="pane"><div id="view"><div id="code"></div></div>
     <div class="blur" style="height:62%;backdrop-filter:blur(.18cqw)"></div>
@@ -293,6 +295,49 @@ $('stage').addEventListener('pointerdown', () => { time = 0; paused = false; });
 addEventListener('resize', resize);
 resize();
 requestAnimationFrame(frame);
+
+// ===== música: Jingle Bells (domínio público) =====
+// nota (semitons a partir do dó) e duração em tempos
+const MELODIA = [[4,1],[4,1],[4,2],[4,1],[4,1],[4,2],[4,1],[7,1],[0,1.5],[2,.5],[4,4],
+  [5,1],[5,1],[5,1.5],[5,.5],[5,1],[4,1],[4,1],[4,.5],[4,.5],[4,1],[2,1],[2,1],[4,1],[2,2],[7,2],
+  [4,1],[4,1],[4,2],[4,1],[4,1],[4,2],[4,1],[7,1],[0,1.5],[2,.5],[4,4],
+  [5,1],[5,1],[5,1.5],[5,.5],[5,1],[4,1],[4,1],[4,.5],[4,.5],[7,1],[7,1],[5,1],[2,1],[0,4]];
+const TEMPO = .27;
+let audio, timer;
+function tocar() {
+  let quando = audio.currentTime + .05;
+  for (const [nota, dur] of MELODIA) {
+    const osc = audio.createOscillator(), vol = audio.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = 523.25 * 2 ** (nota / 12);
+    vol.gain.setValueAtTime(.18, quando);
+    vol.gain.exponentialRampToValueAtTime(.001, quando + dur * TEMPO);
+    osc.connect(vol).connect(audio.destination);
+    osc.start(quando); osc.stop(quando + dur * TEMPO);
+    quando += dur * TEMPO;
+  }
+  timer = setTimeout(tocar, (quando - audio.currentTime + 1) * 1000); // repete
+}
+$('som').addEventListener('pointerdown', e => e.stopPropagation());
+$('som').addEventListener('click', () => {
+  if (audio) {
+    clearTimeout(timer); audio.close(); audio = null;
+    $('som').textContent = '♪ tocar música';
+  } else {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume(); tocar();
+    $('som').textContent = '■ parar música';
+  }
+  $('som').blur();
+});
+
+// ===== capa: um toque abre a árvore e liga a música =====
+$('capa').addEventListener('pointerdown', e => e.stopPropagation());
+$('capa').addEventListener('click', () => {
+  $('capa').remove();
+  time = 0; paused = false;
+  $('som').click();
+});
 </script>
 </body>
 </html>
