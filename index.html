@@ -10,7 +10,7 @@ body{background:#000;height:100vh;height:100dvh;overflow:hidden;display:grid;pla
 #stage{position:relative;width:min(100vw,100dvh * 9 / 16);aspect-ratio:9/16;container-type:size;overflow:hidden;background:#070a10}
 #scene,#glow{position:absolute;left:0;top:0;width:100%;height:64%}
 #glow{filter:blur(1.1cqw);opacity:.55;mix-blend-mode:screen}
-#hud{position:absolute;left:2.2cqw;bottom:calc(36% + 1.2cqw);font-size:1.75cqw;line-height:1.6;color:#5d6677;white-space:pre}
+#hud{position:absolute;left:2.2cqw;top:1.2cqw;font-size:1.75cqw;line-height:1.6;color:#5d6677;white-space:pre}
 #hud b{color:#aab4c4;font-weight:400}
 #bar{position:absolute;top:64%;height:2.6%;width:100%;display:flex;justify-content:space-between;align-items:center;padding:0 2.2cqw;background:#0e121b;color:#8c96a8;font-size:1.75cqw;border-block:1px solid #161b26}
 #bar i{color:#ffc45a;font-style:normal}
@@ -211,12 +211,20 @@ function draw(t) {
   if (t >= T_STAR) drawStar(t, project(0, Y1 + .02, 0));
 
   if (t >= T_MSG) {
-    const text = MESSAGE.split('').join(' ');
-    const start = (COLS - text.length) / 2 | 0, row = H * .9 / CH | 0;
-    const n = Math.min(text.length, (t - T_MSG) * 16);
-    for (let i = 0; i < n; i++)
-      put(start + i, row, text[i],
-          rgb([RED, GOLD, [.3,.95,.4]][(i / 2 | 0) % 3], .85 + .15 * Math.sin(t * 3 + i)));
+    const lines = ['MACEON MAKER 3D', 'DESEJA UM FELIZ NATAL'];
+    let n = (t - T_MSG) * 16;
+    g.save();
+    g.font = 'bold ' + W * .07 + 'px ui-monospace,Menlo,Consolas,monospace';
+    g.textAlign = 'left';
+    lines.forEach((text, row) => {
+      const step = g.measureText('M').width;
+      const x = (W - step * text.length) / 2, y = H * (.9 + row * .067);
+      for (let i = 0; i < text.length && n > 0; i++, n--) {
+        g.fillStyle = rgb([RED, GOLD, [.3,.95,.4]][(i / 2 | 0) % 3], .85 + .15 * Math.sin(t * 3 + i));
+        g.fillText(text[i], x + i * step, y);
+      }
+    });
+    g.restore();
   }
   gg.clearRect(0, 0, glow.width, glow.height);
   gg.drawImage(scene, 0, 0, glow.width, glow.height);
